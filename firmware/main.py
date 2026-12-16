@@ -8,16 +8,17 @@ import config
 
 np = neopixel.NeoPixel(Pin(7), 25)
 
-#LED RGB Principal
+# LED RGB Principal
 led_r = Pin(13, Pin.OUT)
 led_g = Pin(11, Pin.OUT)
 led_b = Pin(12, Pin.OUT)
 
-#o buzzer está mudo!!!
+# Buzzer configurado (inicia mudo)
 buzzer = PWM(Pin(21))
+buzzer.freq(1000)
 buzzer.duty_u16(0)
-buzzer.deinit()
 
+# Botão A para silenciar alerta
 botao_a = Pin(5, Pin.IN, Pin.PULL_UP)
 
 def set_rgb(r, g, b):
@@ -30,7 +31,12 @@ def limpar_matriz():
         np[i] = (0, 0, 0)
     np.write()
 
-#CONEXÃO NA REDE
+def tocar_bipe_curto():
+    buzzer.duty_u16(2000)
+    time.sleep(0.15)
+    buzzer.duty_u16(0)
+
+# CONEXÃO NA REDE
 def conectar_wifi():
     wlan = network.WLAN(network.STA_IF)
     wlan.active(True)
@@ -49,7 +55,7 @@ def conectar_wifi():
     set_rgb(1, 0, 0)
     return False
 
-#TESTE PARA (TCP, DNS, HTTP)
+# TESTES DE REDE (TCP, DNS, HTTP)
 def testar_tcp(host, porta):
     s = socket.socket()
     s.settimeout(3.0)
@@ -61,7 +67,7 @@ def testar_tcp(host, porta):
         return True, latencia
     except Exception:
         s.close()
-        return False, -1
+        return False, None
 
 def testar_dns(host):
     inicio = time.ticks_ms()
@@ -70,7 +76,7 @@ def testar_dns(host):
         latencia = time.ticks_diff(time.ticks_ms(), inicio)
         return (len(res) > 0), latencia
     except Exception:
-        return False, -1
+        return False, None
 
 def testar_http(url):
     sem_proto = url.replace("http://", "").replace("https://", "")
@@ -98,7 +104,7 @@ def testar_http(url):
         return ok, latencia
     except Exception:
         s.close()
-        return False, -1
+        return False, None
 
 sock_srv = None
 
@@ -110,14 +116,18 @@ def enviar_servidor(mensagem_dict):
             if sock_srv is None:
                 sock_srv = socket.socket()
                 sock_srv.settimeout(2.0)
-                sock_srv.connect((config.SERVER_IP, config.SERVER_PORT))
+                # 1. Nomes corrigidos para bater com config.py
+                sock_srv.connect((config.SERVIDOR_IP, config.SERVIDOR_PORTA))
+                # 2. Chave 'sonda_id' corrigida para bater com server.py
                 auth = json.dumps({
                     "tipo": "auth",
-                    "sonda": config.SONDA_ID,
+                    "sonda_id": config.SONDA_ID,
                     "token": config.SONDA_TOKEN
                 }) + "\n"
                 sock_srv.send(auth.encode())
+                sock_srv.recv(128)  # Lê a confirmação {"status": "ok"} do servidor
             sock_srv.send(linha.encode())
+            sock_srv.recv(128)  # Lê a confirmação da medição
             return True
         except Exception:
             if sock_srv:
@@ -128,7 +138,7 @@ def enviar_servidor(mensagem_dict):
             sock_srv = None
     return False
 
-#LOOP PRINCIPAL
+# LOOP PRINCIPAL
 limpar_matriz()
 while not conectar_wifi():
     time.sleep(5)
@@ -139,12 +149,20 @@ for alvo in config.ALVOS:
     print(f"- {alvo['nome']} ({alvo['tipo'].upper()}): {destino}")
 
 ultimo_ciclo = 0
+silenciado = False
 
 while True:
+    # 4. Leitura imediata do Botão A para silenciar o alarme
+    if botao_a.value() == 0 and not silenciado:
+        silenciado = True
+        buzzer.duty_u16(0)
+        print("[BOTAO A] Alarme sonoro silenciado!")
+        time.sleep(0.2)
+
     agora = time.time()
     if agora - ultimo_ciclo >= config.INTERVALO:
         ultimo_ciclo = agora
-        print("\n Nova rodada de testes ")
+        print("\n--- Nova rodada de testes ---")
         todos_ok = True
 
         for idx, alvo in enumerate(config.ALVOS):
@@ -153,12 +171,16 @@ while True:
 
             if tipo == "tcp":
                 ok, lat = testar_tcp(alvo["host"], alvo["porta"])
+                destino = f"{alvo['host']}:{alvo['porta']}"
             elif tipo == "dns":
                 ok, lat = testar_dns(alvo["host"])
+                destino = alvo["host"]
             elif tipo == "http":
                 ok, lat = testar_http(alvo["url"])
+                destino = alvo["url"]
             else:
-                ok, lat = False, -1
+                ok, lat = False, None
+                destino = "desconhecido"
 
             if not ok:
                 todos_ok = False
@@ -167,13 +189,17 @@ while True:
                 print(f"[{tipo.upper()}] {nome}: OK ({lat} ms)")
             else:
                 print(f"[{tipo.upper()}] FALHA NO {nome}")
+
             if idx < 25:
                 np[idx] = (0, 20, 0) if ok else (20, 0, 0)
 
+            # 3. Campos 'protocolo' e 'endereco' adicionados para o server.py
             enviado = enviar_servidor({
                 "tipo": "medicao",
-                "sonda": config.SONDA_ID,
+                "sonda_id": config.SONDA_ID,
                 "alvo": nome,
+                "protocolo": tipo,
+                "endereco": destino,
                 "status": "ok" if ok else "falha",
                 "latencia_ms": lat
             })
@@ -181,6 +207,13 @@ while True:
                 print("  (Servidor central offline - rodando em modo local)")
 
         np.write()
-        set_rgb(0, 1, 0) if todos_ok else set_rgb(1, 0, 0)
+
+        if todos_ok:
+            set_rgb(0, 1, 0)
+            silenciado = False  # Rearma o alarme quando tudo voltar ao normal
+        else:
+            set_rgb(1, 0, 0)
+            if not silenciado:
+                tocar_bipe_curto()
 
     time.sleep(0.1)
