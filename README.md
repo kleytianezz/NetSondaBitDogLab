@@ -1,7 +1,7 @@
 # Projeto Final – NetSonda: Monitoramento Distribuído de Serviços com BitDogLab
 
 
-- Sistema distribuído para monitoramento em tempo real de disponibilidade e latência de serviços de rede, desenvolvido na disciplina de **Programação para Redes**, ministrada pelo professor **Ivanilson Junior (Ninho)**. Utiliza placas **BitDogLab (Raspberry Pi Pico W)** para coletar métricas de rede (TCP, DNS e HTTP) e enviá-las a um servidor central em Python, que consolida os dados em SQLite e os disponibiliza via API REST.
+- Sistema distribuído para monitoramento em tempo real de disponibilidade e latência de serviços de rede, desenvolvido na disciplina de **Programação para Redes**, ministrada pelo professor **Ivanilson Junior (Ninho)**. Utiliza placa **BitDogLab (Raspberry Pi Pico W)** para coletar métricas de rede (TCP, DNS e HTTP) e enviá-las a um servidor central em Python, que consolida os dados em SQLite e os disponibiliza via API REST.
 ---
 
 ## Arquitetura e Fluxo de Funcionamento
@@ -10,7 +10,7 @@ O sistema opera de forma desacoplada em três camadas principais:
 
 ```text
 +-----------------------+         TCP / JSON (Porta 5000)         +---------------------------------------+
-|   Sonda BitDogLab     |  ====================================>  |           Servidor Central            |
+|   placa BitDogLab     |  ====================================>  |           Servidor Central            |
 |  (firmware/main.py)   |   1. Autenticação (sonda_id + token)    |        (Servidor/tcp_server.py)       |
 |                       |   2. Envio contínuo de medições         |                                       |
 |  • Testes: TCP, DNS,  |                                         |   • Validação de token e threads      |
@@ -32,3 +32,5 @@ O sistema opera de forma desacoplada em três camadas principais:
                                                                   |  • GET /api/incidentes                |
                                                                   |  • GET /api/disponibilidade?dias=N    |
                                                                   +---------------------------------------+
+
+
