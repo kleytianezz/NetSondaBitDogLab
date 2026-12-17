@@ -1,0 +1,5 @@
+﻿Gerado_em;Sonda;Alvo;Protocolo;Endereco;Total_Testes;Testes_OK;Disponibilidade_%;Latencia_Media_ms;Incidentes_24h
+2026-12-16T22:36:06;lab1;DNS_Google;dns;google.com;70;70;100.0;0.94;0
+2026-12-16T22:36:06;lab1;HTTP_MeuPC;http;http://192.168.0.4:8080;72;34;47.22;18.24;1
+2026-12-16T22:36:06;lab1;TCP_MeuPC;tcp;192.168.0.4:8080;72;34;47.22;5.79;1
+2026-12-16T22:36:06;lab1;Portal_IFRN;http;http://ifrn.edu.br;73;73;100.0;81.79;0

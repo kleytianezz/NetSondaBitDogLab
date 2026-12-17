@@ -1,10 +1,11 @@
 import network
+import config
 import socket
 import time
 import json
 from machine import Pin, PWM
 import neopixel
-import config
+
 
 np = neopixel.NeoPixel(Pin(7), 25)
 
